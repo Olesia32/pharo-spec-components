@@ -1,27 +1,3 @@
-"
-I am a styled wrapper around `SpButtonPresenter`.  
-I provide button functionality and expose a consistent interface for label setting, click handling, and visual customization.  
-Style properties such as font size, color, width, and background can be applied through the inherited `BasePresenter`.
-
-### Hierarchy
-
-`SpAbstractPresenter`  
-  `SpPresenter` 
-    `BasePresenter`  
-      `ButtonPresenter` (this is me)
-
-### Usage
-
-This presenter is typically used in dynamic forms, toolbars, or dialogs where a standard button with custom appearance is needed:
-
-```smalltalk
-|b|
-b := ButtonPresenter new
-label: 'Save';
-onClick: [ self saveData ];
-fontSize: 14; bold; backgroundColor: '#green'.
-
-"
 Class {
 	#name : 'ButtonPresenter',
 	#superclass : 'BasePresenter',
@@ -32,30 +8,35 @@ Class {
 
 { #category : 'style' }
 ButtonPresenter >> fontColor: aColor [
-self setGeneratedStyleProperty: #color value: aColor
+
+	self color: aColor
+
 ]
 
 { #category : 'initialization' }
 ButtonPresenter >> initializePresenters [
 
-	| button |
+	| tmp1 |
 	super initializePresenters.
-	button := SpButtonPresenter new.
-	self focusOrder add: button.
-	self mainPresenter: button
+	tmp1 := SpButtonPresenter new.
+	self focusOrder add: tmp1.
+	self mainPresenter: tmp1
 ]
 
 { #category : 'accessing' }
-ButtonPresenter >> label [ 
-    ^ self mainPresenter label
+ButtonPresenter >> label [
+
+	^ self mainPresenter label
 ]
 
 { #category : 'accessing' }
-ButtonPresenter >> label: aString [ 
-    self mainPresenter label: aString
+ButtonPresenter >> label: arg1 [
+
+	self mainPresenter label: arg1
 ]
 
 { #category : 'events' }
-ButtonPresenter >> onClick: aBlock [ 
-    self mainPresenter action: aBlock
+ButtonPresenter >> onClick: arg1 [
+
+	self mainPresenter action: arg1
 ]

@@ -1,25 +1,21 @@
-"
-I am a utility class responsible for generating and installing styles for Spec components at runtime.  
-I convert a dictionary of visual style properties (such as font size, color, width, etc.) into the STON format used by `SpStyleVariableSTONReader`, and install the resulting style into the active application's style sheet.
-
-I am primarily used by `BasePresenter` and its subclasses to dynamically apply user-defined or programmatically generated style configurations.
-
-
-### Public API
-
-- `StyleManager class>>#installGeneratedStyleFrom:in:` — creates a new style from the given dictionary and installs it into the style sheet of the specified application. Returns the generated style name.
-- `StyleManager>>#stonFromProperties:` — converts a dictionary of style attributes into a STON-style Spec block with categorized sections (e.g., Font, Draw, Container).
-
-
-
-"
 Class {
 	#name : 'StyleManager',
 	#superclass : 'Object',
+	#classVars : [
+		'GeneratedCounter',
+		'GeneratedOwners'
+	],
 	#category : 'SpecComponentsLibrary-Style',
 	#package : 'SpecComponentsLibrary',
 	#tag : 'Style'
 }
+
+{ #category : 'generated styles' }
+StyleManager class >> generatedPrefix [
+
+	^ 'scGenerated'
+
+]
 
 { #category : 'adding' }
 StyleManager class >> installGeneratedStyleFrom: dict in: app [
@@ -35,6 +31,66 @@ Returns the generated style name as a string."
 .application [ .' , styleName , ' [ ' , stonString , ' ] ]'.
 	parsed styles do: [ :style | app styleSheet addStyle: style ].
 	^ styleName
+]
+
+{ #category : 'generated styles' }
+StyleManager class >> installStyleNamed: aName from: aDictionary for: aPresenter in: anApplication [
+	"Replace the style aName in anApplication's stylesheet with one built from aDictionary.
+	 An empty dictionary just removes the style."
+
+	| parsed |
+	self owners at: aName put: aPresenter.
+	self purgeDeadStylesIn: anApplication.
+	self removeStyleNamed: aName from: anApplication.
+	aDictionary isEmpty ifTrue: [ ^ self ].
+	parsed := SpStyleVariableSTONReader fromString:
+		'.application [ .' , aName , ' [ ' , (self new stonFromProperties: aDictionary) , ' ] ]'.
+	parsed styles do: [ :each | anApplication styleSheet addStyle: each ]
+
+]
+
+{ #category : 'generated styles' }
+StyleManager class >> nextStyleName [
+	"Names start with letters, so the STON reader never sees a class name that starts with a digit
+	 (a random UUID prefix could)."
+
+	GeneratedCounter := (GeneratedCounter ifNil: [ 0 ]) + 1.
+	^ self generatedPrefix , GeneratedCounter printString
+
+]
+
+{ #category : 'generated styles' }
+StyleManager class >> owners [
+	"Style name -> presenter that owns it. Values are weak, so a style whose presenter
+	 was garbage-collected can be purged from the stylesheet."
+
+	^ GeneratedOwners ifNil: [ GeneratedOwners := WeakValueDictionary new ]
+
+]
+
+{ #category : 'generated styles' }
+StyleManager class >> purgeDeadStylesIn: anApplication [
+	"Remove generated styles whose presenter no longer exists."
+
+	| sheet prefix |
+	sheet := anApplication styleSheet.
+	prefix := self generatedPrefix.
+	sheet styles: (sheet styles reject: [ :each |
+		each isStyleClass and: [
+			(each name beginsWith: prefix) and: [
+				(self owners at: each name ifAbsent: [ nil ]) isNil ] ] ])
+
+]
+
+{ #category : 'generated styles' }
+StyleManager class >> removeStyleNamed: aName from: anApplication [
+
+	| sheet |
+	anApplication ifNil: [ ^ self ].
+	sheet := anApplication styleSheet.
+	sheet styles: (sheet styles reject: [ :each |
+		each isStyleClass and: [ each name = aName ] ])
+
 ]
 
 { #category : 'style' }
@@ -94,21 +150,24 @@ Each section is output as a STON block, ready to be parsed by Spec."
 
 { #category : 'style' }
 StyleManager >> stonMap: assocCollection [
-"Takes a collection of associations (key → value) and returns a formatted string in STON syntax for inclusion in a style block.
-Used internally by stonFromProperties: to format each section."
+	"Takes a collection of associations (key -> value) and returns a formatted string in STON syntax
+	 for inclusion in a style block. Color objects are written as #RRGGBB."
+
 	| strings |
 	strings := assocCollection collect: [ :each |
-			           | keyStr valStr |
-			           keyStr := each key storeString.
-			           valStr := each value storeString.
-			           (valStr beginsWith: '''') & (valStr endsWith: '''')
-				           ifTrue: [
-				           valStr := valStr copyFrom: 2 to: valStr size - 1 ].
-
-			           keyStr , ': ' , valStr ].
+		| keyStr value valStr |
+		keyStr := each key storeString.
+		value := each value.
+		valStr := value isColor
+			ifTrue: [ '#' , value asHexString ]
+			ifFalse: [ value storeString ].
+		((valStr beginsWith: '''') and: [ valStr endsWith: '''' ])
+			ifTrue: [ valStr := valStr copyFrom: 2 to: valStr size - 1 ].
+		keyStr , ': ' , valStr ].
 
 	^ String streamContents: [ :s |
-			  strings doWithIndex: [ :str :i |
-					  s nextPutAll: str.
-					  i < strings size ifTrue: [ s nextPutAll: ', ' ] ] ]
+		strings doWithIndex: [ :str :i |
+			s nextPutAll: str.
+			i < strings size ifTrue: [ s nextPutAll: ', ' ] ] ]
+
 ]
